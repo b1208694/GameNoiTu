@@ -1859,9 +1859,28 @@ function bindUI() {
     syncSound();
     btnSound.addEventListener('click', () => { audio.toggleMute(); syncSound(); audio.playClick(); });
 
+    // Trong Cổng Game đã có nút "Về Sảnh" ở thanh trên → ẩn nút này để khỏi trùng lặp
+    if (window.parent && window.parent !== window) $('btn-portal-back').classList.add('hidden');
+
     $('btn-portal-back').addEventListener('click', () => {
         audio.playClick();
-        if (window.parent && window.parent !== window) {
+        // Đang đấu online: hỏi lại trước khi bỏ ván
+        if (State.mode === 'online' && NetworkManager.isConnected && M && !M.over) {
+            if (!confirm('Bạn đang trong ván đấu Online. Bạn có muốn thoát về Sảnh Game không?')) return;
+        }
+        if (State.mode === 'online') NetworkManager.disconnect();
+        stopMatch();
+
+        // Game chạy trong iframe srcdoc cùng origin với Cổng → gọi trực tiếp portalApp
+        let portal = null;
+        try {
+            if (window.top && window.top.portalApp) portal = window.top.portalApp;
+            else if (window.parent && window.parent.portalApp) portal = window.parent.portalApp;
+        } catch (e) { /* khác origin */ }
+
+        if (portal && typeof portal.returnToLobby === 'function') {
+            portal.returnToLobby();
+        } else if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'PORTAL_BACK' }, '*');
         } else {
             window.location.href = '../GamePortal/index.html';
